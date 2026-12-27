@@ -99,7 +99,24 @@ function parseSpecs(text, title, source) {
     antutu: '', variants: findVariants(t)
   };
 }
-function officialHost(host, domains) { return domains.some(d => host === d || host.endsWith(`.${d}`)); }
+function officialHost(host, domains) {
+  const normalizedHost = String(host || '')
+    .toLowerCase()
+    .replace(/^www\./, '');
+
+  return domains.some(d => {
+    const domain = String(d)
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .split('/')[0]
+      .replace(/^www\./, '');
+
+    return domain && (
+      normalizedHost === domain ||
+      normalizedHost.endsWith(`.${domain}`)
+    );
+  });
+}
 async function searchWeb(query, brand) {
   const domains = brand ? BRAND_SITES[brand] : Object.values(BRAND_SITES).flat();
   const sitePart = brand ? ` ${domains.map(d => `site:${d}`).join(' OR ')}` : '';
