@@ -1,0 +1,1784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ratna Sai Cell Shopee — A4 Spec Sheet Builder</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- jsPDF for 100% Native Vector A4 PDF Export (NO html2canvas) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <!-- Google Font: Outfit -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        *, *::before, *::after {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+            background-color: #0b0f17;
+            color: #f1f5f9;
+            overflow-x: hidden;
+        }
+
+        /* ==========================================
+           A4 SHEET STAGE & EXACT 210x297 RATIO
+           3 COLUMNS x 4 ROWS = 12 EXACT 64x64mm STICKERS
+           Margins: 6mm L/R (2.86%), 16mm T/B (5.38%), 3mm gap
+           ========================================== */
+        .sheet-stage {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            padding: 4px;
+        }
+
+        .a4-sheet {
+            width: 100%;
+            max-width: 520px;
+            aspect-ratio: 210 / 297;
+            background: #ffffff;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            padding: 5.38% 2.86%;
+            gap: 1.01% 1.43%;
+            overflow: hidden;
+            border-radius: 6px;
+            color: #090d16;
+        }
+
+        @media (min-width: 1024px) {
+            .a4-sheet {
+                max-width: 660px;
+            }
+        }
+
+        /* ==========================================
+           1:1 SQUARE SPEC CARD SHELL (64mm x 64mm)
+           ========================================== */
+        .spec-card {
+            aspect-ratio: 1 / 1;
+            width: 100%;
+            height: 100%;
+            background: #ffffff;
+            border: 1px dashed #94a3b8;
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.12s ease;
+        }
+
+        .spec-card:active {
+            transform: scale(0.985);
+        }
+
+        .spec-card-empty {
+            aspect-ratio: 1 / 1;
+            width: 100%;
+            height: 100%;
+            border: 1px dashed #e2e8f0;
+            background: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #cbd5e1;
+            font-size: 8px;
+            font-weight: 600;
+            border-radius: 4px;
+        }
+
+        /* TOP SHOP HEADER BAR: Left Shop Name + Right Brand Logo Pill */
+        .shop-top-bar {
+            background: linear-gradient(90deg, #eff6ff 0%, #ffffff 55%, #f8fafc 100%);
+            border-bottom: 1.5px solid #1d4ed8;
+            color: #1e3a8a;
+            font-weight: 900;
+            font-size: clamp(4.1px, 0.96vw, 5.5px);
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            padding: 2px 3.5px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 3px;
+            flex-shrink: 0;
+        }
+
+        .shop-name-left {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-align: left;
+            flex: 1;
+        }
+
+        .brand-logo-pill {
+            font-size: clamp(3.3px, 0.78vw, 4.4px);
+            font-weight: 900;
+            padding: 1px 3px;
+            border-radius: 2.5px;
+            line-height: 1.05;
+            letter-spacing: 0.04em;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        /* ==========================================
+           7-BLOCK BRIGHT SMARTPRIX BENTO GRID (64mm x 64mm)
+           Proportions: 37fr 19fr 25fr 19fr
+           ========================================== */
+        .bento-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1.02fr 1.12fr 1.02fr;
+            grid-template-rows: 37fr 19fr 25fr 19fr;
+            gap: 2px;
+            padding: 2px;
+            background: #ffffff;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .b-block {
+            border-radius: 3.5px;
+            padding: 2px 2.5px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+            position: relative;
+            color: #090d16;
+            min-height: 0;
+        }
+
+        .b-1 {
+            grid-column: 1;
+            grid-row: 1 / 3;
+            background: linear-gradient(160deg, #ffb899 0%, #ff85ad 100%);
+        }
+
+        .b-2 {
+            grid-column: 2;
+            grid-row: 1 / 2;
+            background: linear-gradient(160deg, #ff99b4 0%, #ffe066 100%);
+        }
+
+        .b-3 {
+            grid-column: 3;
+            grid-row: 1 / 3;
+            background: linear-gradient(160deg, #8ee5ad 0%, #d9f568 58%, #ffe770 100%);
+        }
+
+        .b-4 {
+            grid-column: 1;
+            grid-row: 3 / 5;
+            background: linear-gradient(160deg, #d8fb7d 0%, #7de89a 100%);
+        }
+
+        .b-5 {
+            grid-column: 2;
+            grid-row: 2 / 4;
+            background: linear-gradient(160deg, #8fd3ff 0%, #b4a7ff 100%);
+        }
+
+        .b-6 {
+            grid-column: 3;
+            grid-row: 3 / 4;
+            background: linear-gradient(160deg, #c2b8ff 0%, #ff99d6 100%);
+        }
+
+        .b-7 {
+            grid-column: 2 / 4;
+            grid-row: 4 / 5;
+            background: linear-gradient(90deg, #95f285 0%, #6ce8d4 100%);
+            justify-content: center;
+        }
+
+        /* High-Contrast Typography */
+        .t-big {
+            font-weight: 900;
+            font-size: clamp(5.0px, 1.3vw, 7.2px);
+            line-height: 1.03;
+            color: #090d16;
+            letter-spacing: -0.02em;
+        }
+
+        .t-med {
+            font-weight: 800;
+            font-size: clamp(4.1px, 1.0vw, 5.6px);
+            line-height: 1.06;
+            color: #090d16;
+        }
+
+        .t-sub {
+            font-weight: 600;
+            font-size: clamp(3.3px, 0.78vw, 4.3px);
+            line-height: 1.05;
+            color: #1e293b;
+        }
+
+        .t-micro {
+            font-weight: 700;
+            font-size: clamp(3.2px, 0.76vw, 4.2px);
+            line-height: 1.06;
+            color: #090d16;
+        }
+
+        .t-wrap-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-word;
+            white-space: normal;
+        }
+
+        /* BOTTOM MODEL FOOTER BAR */
+        .model-footer {
+            background: #0f172a;
+            border-top: 1px solid #1e293b;
+            padding: 2px 4px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+
+        .model-title {
+            font-weight: 800;
+            font-size: clamp(4.4px, 1.08vw, 6.0px);
+            color: #ffffff;
+            line-height: 1.12;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* ==========================================
+           ZOOMED SINGLE-STICKER INSPECTOR MODAL
+           ========================================== */
+        #zoomStickerHost .spec-card {
+            width: 300px;
+            height: 300px;
+            cursor: default;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+            border: 1.5px solid #334155;
+        }
+        #zoomStickerHost .shop-top-bar { font-size: 9.8px !important; padding: 4px 7px !important; }
+        #zoomStickerHost .brand-logo-pill { font-size: 8px !important; padding: 1.5px 6px !important; border-radius: 4px !important; }
+        #zoomStickerHost .bento-grid { gap: 4.5px !important; padding: 4.5px !important; }
+        #zoomStickerHost .b-block { border-radius: 6px !important; padding: 4px 5px !important; }
+        #zoomStickerHost .t-big { font-size: 14.5px !important; }
+        #zoomStickerHost .t-med { font-size: 10.6px !important; }
+        #zoomStickerHost .t-sub { font-size: 8.2px !important; }
+        #zoomStickerHost .t-micro { font-size: 8.0px !important; }
+        #zoomStickerHost .model-footer { padding: 4px 8px !important; }
+        #zoomStickerHost .model-title { font-size: 11.4px !important; }
+
+        /* Voice Listening Pulse */
+        @keyframes voicePulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .voice-listening {
+            animation: voicePulse 1.3s infinite;
+        }
+
+        /* Hidden multi-page print container */
+        #printAllContainer {
+            display: none;
+        }
+
+        /* ==========================================
+           CLEAN MULTI-PAGE A4 PRINT ENGINE
+           EXACT 64mm x 64mm STICKERS (3x4 = 12 / PAGE)
+           ========================================== */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0mm !important;
+            }
+
+            html, body {
+                width: 210mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                overflow: hidden !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            header, .no-print, #screen1, #screen2, #zoomModal, #toastContainer, iframe, [class*="netlify"] {
+                display: none !important;
+            }
+
+            #printAllContainer {
+                display: block !important;
+                width: 210mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            #printAllContainer .a4-sheet {
+                width: 210mm !important;
+                height: 297mm !important;
+                max-width: 210mm !important;
+                max-height: 297mm !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                margin: 0 !important;
+                padding: 16mm 6mm !important;
+                gap: 3mm !important;
+                grid-template-columns: repeat(3, 64mm) !important;
+                grid-template-rows: repeat(4, 64mm) !important;
+                page-break-inside: avoid !important;
+                page-break-after: always !important;
+            }
+
+            #printAllContainer .a4-sheet:last-child {
+                page-break-after: auto !important;
+            }
+
+            #printAllContainer .spec-card {
+                width: 64mm !important;
+                height: 64mm !important;
+            }
+
+            .shop-top-bar { font-size: 5.8pt !important; padding: 0.8mm 1.3mm !important; }
+            .brand-logo-pill { font-size: 4.7pt !important; padding: 0.4mm 1.2mm !important; }
+            .bento-grid { gap: 0.9mm !important; padding: 0.9mm !important; }
+            .b-block { padding: 0.9mm 1.1mm !important; border-radius: 1.2mm !important; }
+            .t-big { font-size: 8.6pt !important; }
+            .t-med { font-size: 6.4pt !important; }
+            .t-sub { font-size: 4.9pt !important; }
+            .t-micro { font-size: 4.8pt !important; }
+            .model-footer { padding: 0.8mm 1.5mm !important; }
+            .model-title { font-size: 6.8pt !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification -->
+    <div id="toastContainer" class="no-print fixed bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-opacity duration-300 opacity-0">
+        <div id="toastMessage" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold px-4 py-2.5 rounded-xl shadow-2xl"></div>
+    </div>
+
+    <!-- Zoomed Single-Sticker Inspector Modal -->
+    <div id="zoomModal" onclick="closeZoomModal()" class="no-print hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 gap-3">
+        <div class="flex items-center justify-between w-full max-w-[300px] text-white">
+            <span class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                <i data-lucide="zoom-in" class="w-4 h-4"></i>
+                64×64mm Sticker Preview
+            </span>
+            <button type="button" onclick="closeZoomModal()" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-200 flex items-center justify-center">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+        <div id="zoomStickerHost" onclick="event.stopPropagation()"></div>
+        <p class="text-[11px] text-slate-400">Tap outside to close • Vector PDF prints at infinite DPI</p>
+    </div>
+
+    <!-- Sticky Header -->
+    <header class="no-print bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-4 py-3 sticky top-0 z-40 flex items-center justify-between">
+        <div class="flex items-center space-x-2.5">
+            <div class="w-9 h-9 bg-gradient-to-br from-amber-400 to-amber-600 rounded-xl flex items-center justify-center text-slate-950 shadow-md">
+                <i data-lucide="smartphone" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h1 class="font-extrabold text-sm leading-tight text-white">Ratna Sai Cell Shopee</h1>
+                <p class="text-[11px] text-slate-400 font-medium" id="headerStepText">A4 Spec Sheet Builder • 12 Vector Cards / Page</p>
+            </div>
+        </div>
+
+        <button type="button" onclick="toggleApiKeyPanel()" class="h-9 px-3 bg-slate-800 active:bg-slate-700 border border-slate-700 rounded-xl flex items-center gap-1.5 text-xs font-bold text-slate-300">
+            <i data-lucide="key-round" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>API Key</span>
+        </button>
+    </header>
+
+    <!-- Collapsible API Key Panel -->
+    <div id="apiKeyPanel" class="no-print hidden bg-slate-950 border-b border-slate-800 px-4 py-3">
+        <div class="max-w-xl mx-auto space-y-2">
+            <p class="text-[11px] text-slate-400">
+                Phone model search uses free public web lookup and does NOT need a Gemini API key. A key is only used by the optional voice/photo AI tools.
+            </p>
+            <div class="flex gap-2">
+                <input type="password" id="directApiKey" placeholder="Optional Gemini API key (voice/photo tools)" class="flex-1 h-10 bg-slate-900 border border-slate-700 rounded-xl px-3 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+                <button type="button" onclick="saveDirectKey()" class="px-4 h-10 bg-blue-600 active:bg-blue-500 text-white rounded-xl text-xs font-bold">Save</button>
+                <button type="button" onclick="clearDirectKey()" class="px-3 h-10 bg-slate-800 active:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold">Clear</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         SCREEN 1: VOICE INPUT + PAPER LIST + SEARCH + MANUAL ADD + QUEUE
+         ========================================== -->
+    <main id="screen1" class="flex-1 max-w-xl w-full mx-auto p-3 sm:p-5 flex flex-col gap-4">
+
+        <!-- 1. VOICE INPUT -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-extrabold text-sm text-white flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-lg bg-rose-600 text-white text-xs flex items-center justify-center font-extrabold">1</span>
+                    Voice Input (Speak Models)
+                </h2>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-rose-300 bg-rose-950/60 border border-rose-800/60 px-2 py-0.5 rounded-full">en-IN Live</span>
+            </div>
+
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+                Tap mic &amp; speak one or multiple phones with RAM/storage &amp; copies — e.g. <i>"Vivo V70 8 256 3 copies, iQOO Neo 10 12 256 2 pieces"</i> or just <i>"Vivo V70 Elite"</i>.
+            </p>
+
+            <button type="button" id="voiceBtn" onclick="toggleVoiceRecognition()" class="w-full py-4 px-4 bg-gradient-to-r from-rose-600 to-pink-600 active:from-rose-500 active:to-pink-500 text-white rounded-2xl flex items-center justify-center gap-3 shadow-lg shadow-rose-600/25 transition">
+                <div id="voiceIconWrap" class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+                    <i data-lucide="mic" class="w-5 h-5"></i>
+                </div>
+                <div class="text-left">
+                    <div id="voiceBtnTitle" class="text-sm font-extrabold">Tap to Speak Models &amp; Storage</div>
+                    <div id="voiceBtnSub" class="text-[10px] text-rose-100 font-medium">Auto-detects model, RAM/ROM &amp; quantity</div>
+                </div>
+            </button>
+
+            <div id="voiceTranscriptBox" class="hidden bg-slate-950 border border-rose-500/50 rounded-xl p-3 space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <span id="voiceStatusLabel" class="text-[10px] font-extrabold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                        Listening...
+                    </span>
+                    <button type="button" onclick="stopVoiceRecognition()" class="text-[10px] font-bold text-slate-400 hover:text-white">Stop</button>
+                </div>
+                <p id="voiceTranscriptText" class="text-xs font-semibold text-white min-h-[18px]"></p>
+            </div>
+        </div>
+
+        <!-- 2. TEXT SEARCH + VARIANT PICKER -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-extrabold text-sm text-white flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs flex items-center justify-center font-extrabold">2</span>
+                    Search Model (Official India)
+                </h2>
+                <span class="text-[10px] font-semibold text-slate-400">Official .in Sites</span>
+            </div>
+
+            <div class="flex gap-2">
+                <input type="text" id="phoneSearchInput" placeholder="Type model e.g. Vivo V70, Samsung S26 Ultra" onkeydown="if(event.key==='Enter') searchSinglePhone()" class="flex-1 h-11 bg-slate-800 border border-slate-700 rounded-xl px-3.5 text-xs font-semibold text-white focus:outline-none focus:border-blue-500">
+                <button type="button" id="searchBtn" onclick="searchSinglePhone()" class="h-11 px-4 bg-blue-600 active:bg-blue-500 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-md">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                    <span>Search</span>
+                </button>
+            </div>
+
+            <div id="searchError" class="hidden bg-red-950/60 border border-red-800 text-red-300 text-xs p-3 rounded-xl"></div>
+
+            <div id="variantPickerBox" class="hidden bg-slate-800/90 border border-blue-500/60 rounded-xl p-3.5 space-y-3">
+                <div class="flex justify-between items-start gap-2">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                            <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300 bg-emerald-950/90 border border-emerald-700/70 px-2 py-0.5 rounded-full">
+                                <i data-lucide="badge-check" class="w-3 h-3"></i>
+                                <span id="foundSourceBadge">Source: Official India</span>
+                            </span>
+                        </div>
+                        <h3 id="foundModelName" class="text-sm font-extrabold text-white truncate"></h3>
+                        <p id="foundQuickSpecs" class="text-[11px] text-slate-300 mt-0.5 leading-snug"></p>
+                    </div>
+                    <button type="button" onclick="closeVariantPicker()" class="text-slate-400 p-1 shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+
+                <div>
+                    <label class="text-[11px] font-bold text-slate-300 block mb-1.5">Select Variant:</label>
+                    <div id="variantOptions" class="grid grid-cols-2 gap-2"></div>
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                    <div class="flex-1">
+                        <label class="text-[11px] font-bold text-slate-300 block mb-1">Quantity (Pcs)</label>
+                        <div class="flex items-center h-10 bg-slate-900 border border-slate-700 rounded-xl overflow-hidden">
+                            <button type="button" onclick="changePickerQty(-1)" class="w-11 h-full text-white font-bold text-base active:bg-slate-700">-</button>
+                            <input type="number" id="pickerQtyInput" value="1" min="1" max="96" class="w-full h-full bg-transparent text-center text-xs font-extrabold text-blue-400 focus:outline-none">
+                            <button type="button" onclick="changePickerQty(1)" class="w-11 h-full text-white font-bold text-base active:bg-slate-700">+</button>
+                        </div>
+                    </div>
+                    <button type="button" onclick="addSelectedVariantToQueue()" class="self-end h-10 px-5 bg-emerald-600 active:bg-emerald-500 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-lg">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Add</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. UPLOAD PAPER LIST PHOTO -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-extrabold text-sm text-white flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-lg bg-amber-500 text-slate-950 text-xs flex items-center justify-center font-extrabold">3</span>
+                    Upload Paper List Photo
+                </h2>
+                <span class="text-[10px] font-bold text-amber-300">Auto-Scan</span>
+            </div>
+
+            <input type="file" id="paperListInput" accept="image/*" capture="environment" class="hidden" onchange="handlePaperListUpload(event)">
+
+            <button type="button" id="paperUploadBtn" onclick="document.getElementById('paperListInput').click()" class="w-full py-3.5 px-4 border-2 border-dashed border-amber-500/60 bg-amber-500/10 active:bg-amber-500/20 rounded-2xl flex items-center justify-center gap-3 transition">
+                <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shadow-md shrink-0">
+                    <i data-lucide="camera" class="w-5 h-5"></i>
+                </div>
+                <div class="text-left">
+                    <div class="text-xs font-extrabold text-amber-300">Take Photo or Upload Paper List</div>
+                    <div class="text-[10px] text-slate-400">Extracts models, RAM/ROM &amp; quantities automatically</div>
+                </div>
+            </button>
+
+            <div id="paperScanStatus" class="hidden bg-blue-950/60 border border-blue-800/70 rounded-xl p-3 flex items-center gap-2.5 text-xs font-semibold text-blue-200">
+                <span class="animate-spin inline-block">⏳</span>
+                <span id="paperScanStatusText">Scanning paper list &amp; fetching official India specs...</span>
+            </div>
+        </div>
+
+        <!-- 4. MANUAL / QUICK ADD (100% FREE — ZERO API KEY) -->
+        <div class="bg-slate-900 border border-emerald-800/70 rounded-2xl p-4 shadow-xl space-y-3">
+            <button type="button" onclick="toggleManualAddPanel()" class="w-full flex items-center justify-between text-left">
+                <h2 class="font-extrabold text-sm text-white flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs flex items-center justify-center font-extrabold">4</span>
+                    Manual / Quick Add (100% Free)
+                </h2>
+                <span id="manualToggleBadge" class="text-[10px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-950/80 border border-emerald-700/70 px-2 py-0.5 rounded-full">No API Key</span>
+            </button>
+
+            <div id="manualAddForm" class="hidden space-y-2.5 pt-2 border-t border-slate-800">
+                <p class="text-[11px] text-slate-400 leading-snug">
+                    Works offline on <b>any phone</b> via your Netlify link with <b>zero API key</b>. Paste or type specs for new models like <i>Vivo V70</i>.
+                </p>
+                <div class="grid grid-cols-2 gap-2">
+                    <input id="mModel" placeholder="Model (e.g. Vivo V70)*" class="col-span-2 h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    <input id="mVariant" placeholder="Variant (e.g. 8GB / 256GB)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    <input id="mQty" type="number" min="1" max="96" value="1" placeholder="Qty (Pcs)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs font-bold text-emerald-300 focus:outline-none focus:border-emerald-500">
+                    <input id="mDispSize" placeholder='Display Size (e.g. 6.77")' class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <input id="mDispType" placeholder="Type (e.g. 1.5K AMOLED)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <input id="mRefresh" placeholder="Refresh (e.g. 120 Hz)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <input id="mBright" placeholder="Peak (e.g. 4500 nits)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <input id="mBattery" placeholder="Battery (e.g. 6000 mAh)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <input id="mCharge" placeholder="Charging (e.g. 90W Fast)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <input id="mThick" placeholder="Thickness (e.g. 7.5 mm)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <input id="mWeight" placeholder="Weight (e.g. 189 g)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <select id="mFp" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                        <option value="Display">Fingerprint: Display</option>
+                        <option value="Side">Fingerprint: Side</option>
+                        <option value="Rear">Fingerprint: Rear</option>
+                    </select>
+                    <input id="mIp" placeholder="IP Rating (e.g. IP68/IP69)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <input id="mRearCam" placeholder="Rear Cam (e.g. 50+50+8 MP)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <input id="mFrontCam" placeholder="Selfie (e.g. 50 MP Front)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <input id="mProc" placeholder="Processor (e.g. SD 7 Gen 4)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <input id="mAntutu" placeholder="AnTuTu (e.g. 11,38,456)" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <input id="mBody" placeholder="Body (e.g. Glass Back • Metal Frame)" class="col-span-2 h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                    <input id="mExtras" placeholder="Extras (e.g. NFC, IR Blaster)" class="col-span-2 h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs text-white">
+                </div>
+                <button type="button" onclick="addManualPhoneToQueue()" class="w-full h-10 bg-emerald-600 active:bg-emerald-500 text-white rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-lg">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Add Manual Phone to Print Queue</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 5. PRINT QUEUE -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-extrabold text-white">Print Queue</span>
+                    <span id="totalCountBadge" class="text-[11px] font-bold bg-blue-950 text-blue-300 border border-blue-800 px-2.5 py-0.5 rounded-full">0 Pcs • 0 Pages</span>
+                </div>
+                <button type="button" onclick="clearQueue()" class="text-[11px] font-semibold text-slate-500 hover:text-red-400">Clear</button>
+            </div>
+
+            <div id="queueList" class="space-y-2 max-h-[240px] overflow-y-auto pr-0.5"></div>
+        </div>
+
+        <!-- GO TO A4 SHEET BUTTON -->
+        <button type="button" id="goToSheetBtn" onclick="goToSheetScreen()" disabled class="w-full py-4 bg-blue-600 active:bg-blue-500 disabled:opacity-40 text-white rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 shadow-xl shadow-blue-600/30 mb-4">
+            <span>View A4 Sheet (Print / Vector PDF)</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+
+    </main>
+
+    <!-- ==========================================
+         SCREEN 2: A4 SHEET PREVIEW, PRINT & VECTOR PDF
+         ========================================== -->
+    <main id="screen2" class="hidden flex-1 max-w-2xl w-full mx-auto p-2 sm:p-4 flex flex-col items-center">
+
+        <div class="no-print w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-slate-900 border border-slate-800 p-2 rounded-xl">
+            <button type="button" onclick="goToAddScreen()" class="h-9 px-3 bg-slate-800 active:bg-slate-700 text-slate-200 rounded-lg font-bold text-xs flex items-center gap-1 border border-slate-700">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                <span>Back</span>
+            </button>
+
+            <div class="flex items-center gap-1">
+                <button type="button" id="prevPageBtn" onclick="changePage(-1)" disabled class="w-8 h-8 bg-slate-800 disabled:opacity-30 rounded-lg flex items-center justify-center text-slate-300">
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+                <span id="pageIndicator" class="text-xs font-bold text-blue-400 px-1 min-w-[68px] text-center">Page 1 / 1</span>
+                <button type="button" id="nextPageBtn" onclick="changePage(1)" disabled class="w-8 h-8 bg-slate-800 disabled:opacity-30 rounded-lg flex items-center justify-center text-slate-300">
+                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-1.5 ml-auto">
+                <button type="button" onclick="triggerPrint()" class="h-9 px-2.5 bg-slate-800 active:bg-slate-700 text-slate-200 rounded-lg font-bold text-xs flex items-center gap-1 border border-slate-700">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    <span>Print</span>
+                </button>
+                <button type="button" id="pdfDownloadBtn" onclick="downloadVectorPDF()" class="h-9 px-3 bg-emerald-600 active:bg-emerald-500 text-white rounded-lg font-bold text-xs flex items-center gap-1 shadow-md whitespace-nowrap">
+                    <i data-lucide="file-down" class="w-4 h-4"></i>
+                    <span>Save PDF</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="sheet-stage w-full">
+            <div id="a4Paper" class="a4-sheet"></div>
+        </div>
+
+        <p class="no-print text-[11px] text-slate-400 text-center mt-2">
+            Tap any sticker to zoom &amp; inspect • Print at <b>100% / Actual Size</b> with <b>No Margins</b>.
+        </p>
+
+    </main>
+
+    <!-- Hidden Multi-Page Print Container -->
+    <div id="printAllContainer"></div>
+
+    <script>
+        const CARDS_PER_PAGE = 12;
+        const FIXED_SHOP_NAME = "RATNA SAI CELL SHOPEE";
+        const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+
+        let currentFoundPhone = null;
+        let selectedVariantIdx = 0;
+        let cardQueue = [];
+        let sheetPages = [];
+        let currentPageIndex = 0;
+        let toastTimer = null;
+
+        let recognition = null;
+        let isListening = false;
+        let finalTranscript = "";
+
+        window.onload = function () {
+            lucide.createIcons();
+            const savedKey = getSavedKey();
+            if (savedKey) document.getElementById("directApiKey").value = savedKey;
+            renderQueue();
+        };
+
+        // ==========================================
+        // Utility Helpers: API Key, Toast & Formatters
+        // ==========================================
+        function getSavedKey() {
+            try {
+                return (localStorage.getItem("gemini_api_key") || "").trim();
+            } catch (e) {
+                return "";
+            }
+        }
+
+        function showToast(msg, isError = false) {
+            const c = document.getElementById("toastContainer");
+            const m = document.getElementById("toastMessage");
+            m.textContent = msg;
+            m.className = isError
+                ? "bg-red-950 border border-red-700 text-red-200 text-xs font-bold px-4 py-2.5 rounded-xl shadow-2xl"
+                : "bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold px-4 py-2.5 rounded-xl shadow-2xl";
+            c.classList.remove("opacity-0");
+            c.classList.add("opacity-100");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                c.classList.remove("opacity-100");
+                c.classList.add("opacity-0");
+            }, 3000);
+        }
+
+        function toggleApiKeyPanel() {
+            document.getElementById("apiKeyPanel").classList.toggle("hidden");
+        }
+
+        function saveDirectKey() {
+            const val = document.getElementById("directApiKey").value.trim();
+            try {
+                if (val) {
+                    localStorage.setItem("gemini_api_key", val);
+                    showToast("API Key saved locally");
+                } else {
+                    localStorage.removeItem("gemini_api_key");
+                    showToast("API Key cleared");
+                }
+            } catch (e) {
+                showToast("Could not save API Key in this browser", true);
+            }
+            document.getElementById("apiKeyPanel").classList.add("hidden");
+        }
+
+        function clearDirectKey() {
+            document.getElementById("directApiKey").value = "";
+            try {
+                localStorage.removeItem("gemini_api_key");
+            } catch (e) {}
+            showToast("API Key cleared");
+            document.getElementById("apiKeyPanel").classList.add("hidden");
+        }
+
+        function getBrandBadge(modelName) {
+            const m = String(modelName || "").toLowerCase();
+            if (/iqoo/.test(m)) return { label: "iQOO", bg: "#facc15", fg: "#090d16", rgb: [250, 204, 21], tRgb: [9, 13, 22] };
+            if (/vivo/.test(m)) return { label: "VIVO", bg: "#2563eb", fg: "#ffffff", rgb: [37, 99, 235], tRgb: [255, 255, 255] };
+            if (/samsung|galaxy/.test(m)) return { label: "SAMSUNG", bg: "#1428a0", fg: "#ffffff", rgb: [20, 40, 160], tRgb: [255, 255, 255] };
+            if (/oneplus/.test(m)) return { label: "1+", bg: "#dc2626", fg: "#ffffff", rgb: [220, 38, 38], tRgb: [255, 255, 255] };
+            if (/realme/.test(m)) return { label: "realme", bg: "#eab308", fg: "#090d16", rgb: [234, 179, 8], tRgb: [9, 13, 22] };
+            if (/oppo/.test(m)) return { label: "OPPO", bg: "#059669", fg: "#ffffff", rgb: [5, 150, 105], tRgb: [255, 255, 255] };
+            if (/poco/.test(m)) return { label: "POCO", bg: "#f59e0b", fg: "#090d16", rgb: [245, 158, 11], tRgb: [9, 13, 22] };
+            if (/redmi|xiaomi|\bmi\b/.test(m)) return { label: "mi", bg: "#ea580c", fg: "#ffffff", rgb: [234, 88, 12], tRgb: [255, 255, 255] };
+            if (/moto/.test(m)) return { label: "MOTO", bg: "#0f172a", fg: "#ffffff", rgb: [15, 23, 42], tRgb: [255, 255, 255] };
+            if (/iphone|apple/.test(m)) return { label: "APPLE", bg: "#111827", fg: "#ffffff", rgb: [17, 24, 39], tRgb: [255, 255, 255] };
+            if (/pixel|google/.test(m)) return { label: "PIXEL", bg: "#16a34a", fg: "#ffffff", rgb: [22, 163, 74], tRgb: [255, 255, 255] };
+            if (/nothing|cmf/.test(m)) return { label: "NOTHING", bg: "#090d16", fg: "#ffffff", rgb: [9, 13, 22], tRgb: [255, 255, 255] };
+            return { label: "5G", bg: "#1e3a8a", fg: "#ffffff", rgb: [30, 58, 138], tRgb: [255, 255, 255] };
+        }
+
+        function splitMemType(memType) {
+            const raw = String(memType || "LPDDR5X • UFS 3.1");
+            const parts = raw.split(/[•|,/]+/).map(p => p.trim()).filter(Boolean);
+            return {
+                ramType: parts[0] || "LPDDR5X",
+                storageType: parts[1] || "UFS 3.1"
+            };
+        }
+
+        function cleanSimSlot(simSlot) {
+            const raw = String(simSlot || "2 SIM Only").trim();
+            if (/hybrid/i.test(raw)) return "Hybrid Slot";
+            if (/3\s*slot|dedicated/i.test(raw)) return "3 Slots (2 SIM+SD)";
+            return raw.replace(/\(.*?\)/g, "").trim() || "2 SIM Only";
+        }
+
+        function formatEarphonePin(jack) {
+            const raw = String(jack || "").trim();
+            if (/3\.5/i.test(raw)) return "3.5mm Jack";
+            if (/type[\s-]*c/i.test(raw)) return "Type-C Audio";
+            if (!raw || /no|none|absent/i.test(raw)) return "Type-C Audio";
+            return raw;
+        }
+
+        function cleanFingerprint(fp) {
+            const raw = String(fp || "Display").trim();
+            if (/side/i.test(raw)) return "Side";
+            if (/rear|back/i.test(raw)) return "Rear";
+            return "Display";
+        }
+
+        function formatVideoRec(v) {
+            const raw = String(v || "").trim();
+            if (!raw) return "";
+            if (/video\s*rec/i.test(raw)) return raw;
+            return `${raw} Video Rec`;
+        }
+
+        function formatIndianNumber(val) {
+            const raw = String(val || "").trim();
+            if (!raw) return "";
+            const mMatch = raw.match(/([\d.]+)\s*[mM]/);
+            let num = 0;
+            if (mMatch) {
+                num = Math.round(parseFloat(mMatch[1]) * 1000000);
+            } else {
+                const digits = raw.replace(/[^\d]/g, "");
+                if (!digits) return raw;
+                num = parseInt(digits, 10);
+            }
+            if (!num || isNaN(num)) return raw;
+            return `${num.toLocaleString("en-IN")} AnTuTu`;
+        }
+
+        // ==========================================
+        // Gemini API Helper (with model & grounding fallback)
+        // ==========================================
+        async function callGeminiWithFallback(payload, apiKey) {
+            let lastError = null;
+            for (const model of GEMINI_MODELS) {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+                try {
+                    const res = await fetch(url, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+                    const json = await res.json();
+                    if (res.ok) return json;
+
+                    const errMsg = json.error?.message || `Gemini API error (${res.status})`;
+                    if (payload.tools && (res.status === 429 || /quota|rate|limit/i.test(errMsg))) {
+                        const fallbackPayload = { ...payload };
+                        delete fallbackPayload.tools;
+                        const retryRes = await fetch(url, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(fallbackPayload)
+                        });
+                        const retryJson = await retryRes.json();
+                        if (retryRes.ok) {
+                            showToast("Free-tier search limit hit — using offline AI knowledge", true);
+                            return retryJson;
+                        }
+                        lastError = new Error("API quota exceeded. Check your Google AI Studio key or billing.");
+                        continue;
+                    }
+
+                    lastError = new Error(errMsg);
+                } catch (err) {
+                    lastError = err;
+                }
+            }
+            throw lastError || new Error("Gemini API call failed.");
+        }
+
+        // ==========================================
+        // 1. VOICE INPUT
+        // ==========================================
+        function toggleVoiceRecognition() {
+            if (isListening) stopVoiceRecognition();
+            else startVoiceRecognition();
+        }
+
+        function startVoiceRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                showToast("Voice recognition not supported in this browser.", true);
+                return;
+            }
+            finalTranscript = "";
+            recognition = new SpeechRecognition();
+            recognition.lang = "en-IN";
+            recognition.interimResults = true;
+            recognition.continuous = false;
+
+            const btn = document.getElementById("voiceBtn");
+            const title = document.getElementById("voiceBtnTitle");
+            const sub = document.getElementById("voiceBtnSub");
+            const box = document.getElementById("voiceTranscriptBox");
+            const statusLabel = document.getElementById("voiceStatusLabel");
+            const textEl = document.getElementById("voiceTranscriptText");
+
+            recognition.onstart = () => {
+                isListening = true;
+                btn.classList.add("voice-listening");
+                title.textContent = "Listening... Tap to Stop";
+                sub.textContent = "Speak model, RAM/storage & copies";
+                box.classList.remove("hidden");
+                statusLabel.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span> Listening...`;
+                textEl.textContent = "";
+            };
+
+            recognition.onresult = (event) => {
+                let interim = "";
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const t = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) finalTranscript += t + " ";
+                    else interim += t;
+                }
+                textEl.textContent = (finalTranscript + interim).trim();
+            };
+
+            recognition.onerror = (event) => {
+                isListening = false;
+                resetVoiceButtonUI();
+                if (event.error !== "aborted") showToast("Mic error: " + event.error, true);
+            };
+
+            recognition.onend = () => {
+                isListening = false;
+                resetVoiceButtonUI();
+                const spoken = (finalTranscript || textEl.textContent || "").trim();
+                if (spoken) processVoiceTranscript(spoken);
+                else box.classList.add("hidden");
+            };
+
+            try { recognition.start(); } catch (e) { showToast("Could not start microphone.", true); }
+        }
+
+        function stopVoiceRecognition() {
+            if (recognition && isListening) recognition.stop();
+        }
+
+        function resetVoiceButtonUI() {
+            document.getElementById("voiceBtn").classList.remove("voice-listening");
+            document.getElementById("voiceBtnTitle").textContent = "Tap to Speak Models & Storage";
+            document.getElementById("voiceBtnSub").textContent = "Auto-detects model, RAM/ROM & quantity";
+        }
+
+        async function processVoiceTranscript(transcript) {
+            const statusLabel = document.getElementById("voiceStatusLabel");
+            const box = document.getElementById("voiceTranscriptBox");
+            box.classList.remove("hidden");
+            statusLabel.innerHTML = `<span class="animate-spin inline-block">⏳</span> Fetching official India specs...`;
+
+            try {
+                const apiKey = getSavedKey();
+                const prompt = `The user spoke this smartphone order for a mobile retail shop in India:
+"${transcript}"
+
+Extract EVERY smartphone model mentioned, along with its RAM/Storage (if spoken) and quantity (default 1 if not spoken).
+For EVERY phone, STRICTLY prioritize OFFICIAL INDIAN COMPANY WEBSITES (vivo.com/in, iqoo.com/in, realme.com/in, samsung.com/in, oneplus.in, mi.com/in, oppo.com/in, motorola.in).
+Return ONLY a valid raw JSON object (no markdown, no backticks):
+{
+  "items": [
+    {
+      "model": "Full official Indian model name",
+      "source": "e.g. vivo.com/in (Official India)",
+      "variantSpecified": true,
+      "variantLabel": "e.g. 8GB / 256GB",
+      "count": 3,
+      "displaySize": "e.g. 6.78\\"",
+      "displayType": "e.g. 1.5K AMOLED",
+      "displayRes": "e.g. 1260×2800 • 452 ppi",
+      "refreshRate": "e.g. 144 Hz",
+      "brightness": "e.g. 5500 nits",
+      "battery": "Official India mAh e.g. 7000 mAh",
+      "charging": "Wattage ONLY e.g. 90W Fast",
+      "thickness": "e.g. 7.59 mm",
+      "weight": "e.g. 185 g",
+      "earphoneJack": "3.5mm Jack or Type-C Audio",
+      "fingerprint": "Display or Side (ONLY 1 word, no extra explanation)",
+      "ipRating": "e.g. IP68/IP69",
+      "speaker": "Dual Stereo 200% or Single",
+      "rearCamera": "All rear sensors e.g. 200+50+50+10 MP",
+      "cameraLens": "Lens & OIS e.g. ZEISS OIS or Sony OIS",
+      "videoRec": "e.g. 4K@60fps Video Rec",
+      "frontCamera": "e.g. 50 MP Front",
+      "memType": "LPDDR5X • UFS 4.1",
+      "simSlot": "Hybrid Slot or 2 SIM Only or 3 Slots (2 SIM+SD)",
+      "expandableRam": "Ext. RAM: Yes or Ext. RAM: No",
+      "bodyType": "Always include BOTH back and frame e.g. Glass Back • Metal Frame or Plastic Back • Plastic Frame",
+      "extras": "Only extras it actually has e.g. NFC, IR Blaster",
+      "androidVersion": "Out-of-box e.g. Android 16",
+      "securityYears": "e.g. 6 Yrs Security",
+      "androidUpdates": "e.g. 4 Yrs Android Updates",
+      "processor": "Short chipset name",
+      "antutu": "Full integer in Indian format e.g. 24,20,000",
+      "variants": [
+        { "ram": "8GB", "storage": "256GB" },
+        { "ram": "12GB", "storage": "256GB" }
+      ]
+    }
+  ]
+}`;
+
+                const json = await callGeminiWithFallback({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    tools: [{ google_search: {} }]
+                }, apiKey);
+
+                const rawText = json.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+                const match = rawText.match(/\{[\s\S]*\}/);
+                if (!match) throw new Error("Could not recognize phone models from voice.");
+
+                const parsed = JSON.parse(match[0]);
+                const items = Array.isArray(parsed.items) ? parsed.items : [];
+                if (!items.length) throw new Error("No phone models recognized.");
+
+                if (items.length === 1 && !items[0].variantSpecified && !items[0].variantLabel) {
+                    showVariantPicker(items[0], items[0].count || 1);
+                    showToast(`Found ${items[0].model} — pick a variant`);
+                } else {
+                    let addedPcs = 0;
+                    items.forEach((item, idx) => {
+                        const qty = Math.max(1, parseInt(item.count) || 1);
+                        const fallbackVar = item.variants?.[0] ? `${item.variants[0].ram} / ${item.variants[0].storage}` : "Variant not verified";
+                        cardQueue.push({
+                            id: "voice_" + Date.now() + "_" + idx,
+                            specs: item,
+                            variantLabel: item.variantLabel || fallbackVar,
+                            count: qty
+                        });
+                        addedPcs += qty;
+                    });
+                    renderQueue();
+                    showToast(`Added ${items.length} model(s) (${addedPcs} Pcs) from voice!`);
+                }
+                statusLabel.innerHTML = `<span class="text-emerald-400">✓ Processed</span>`;
+            } catch (err) {
+                statusLabel.innerHTML = `<span class="text-red-400">✕ Failed</span>`;
+                showToast(err.message || "Voice processing failed", true);
+            }
+        }
+
+        // ==========================================
+        // 2. TEXT SEARCH
+        // ==========================================
+        async function searchSinglePhone() {
+            const query = document.getElementById("phoneSearchInput").value.trim();
+            if (!query) return;
+
+            const btn = document.getElementById("searchBtn");
+            const errBox = document.getElementById("searchError");
+            const picker = document.getElementById("variantPickerBox");
+
+            errBox.classList.add("hidden");
+            picker.classList.add("hidden");
+            btn.disabled = true;
+            btn.innerHTML = `<span class="animate-spin inline-block">⏳</span>`;
+
+            try {
+                let data = null;
+                let useDirect = false;
+
+                try {
+                    // Never leave the search button spinning forever if the function hangs.
+                    const searchController = new AbortController();
+                    const searchTimer = setTimeout(() => searchController.abort(), 12000);
+                    let fnRes;
+                    try {
+                        fnRes = await fetch("/.netlify/functions/search-phone", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ query }),
+                            signal: searchController.signal
+                        });
+                    } catch (networkError) {
+                        if (networkError.name === "AbortError") {
+                            throw new Error("Phone search timed out. The free search service or official brand website is slow. Please try again.");
+                        }
+                        throw networkError;
+                    } finally {
+                        clearTimeout(searchTimer);
+                    }
+                    if (fnRes.status === 404) {
+                        useDirect = true;
+                    } else {
+                        const fnJson = await fnRes.json().catch(() => ({}));
+                        if (!fnRes.ok) throw new Error(fnJson.error || `Server search failed (${fnRes.status}).`);
+                        data = fnJson;
+                    }
+                } catch (e) {
+                    // Only use the browser-key fallback when the Netlify function is absent/unreachable.
+                    if (e instanceof TypeError) useDirect = true;
+                    else throw e;
+                }
+
+                if (useDirect) {
+                    const directKey = getSavedKey();
+                    if (!directKey) throw new Error("The free search function was not found. Redeploy the complete project folder, including netlify/functions/search-phone.js. No Gemini key is required for phone search.");
+                    data = await fetchSinglePhoneFromGemini(query, directKey);
+                }
+
+                if (!data || !Array.isArray(data.variants) || !data.variants.length) {
+                    throw new Error("Specifications or official RAM/storage variants were not verified. Please check the model name or try again.");
+                }
+                showVariantPicker(data, 1);
+            } catch (err) {
+                errBox.textContent = err.message || "Search failed.";
+                errBox.classList.remove("hidden");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="search" class="w-4 h-4"></i><span>Search</span>`;
+                lucide.createIcons();
+            }
+        }
+
+        async function fetchSinglePhoneFromGemini(query, apiKey) {
+            const prompt = `Search for the OFFICIAL INDIAN smartphone specifications and official Indian RAM/Storage variants of "${query}".
+STRICTLY prioritize OFFICIAL INDIAN COMPANY WEBSITES (vivo.com/in, iqoo.com/in, realme.com/in, samsung.com/in, oneplus.in, mi.com/in, oppo.com/in, motorola.in).
+Return ONLY a raw JSON object (no markdown, no backticks) with these exact keys:
+{
+  "model": "Full official Indian model name",
+  "source": "Exact official domain used e.g. iqoo.com/in (Official India)",
+  "displaySize": "e.g. 6.78\\"",
+  "displayType": "e.g. 1.5K AMOLED",
+  "displayRes": "e.g. 1260×2800 • 452 ppi",
+  "refreshRate": "e.g. 144 Hz",
+  "brightness": "e.g. 5500 nits",
+  "battery": "Official India mAh e.g. 7000 mAh",
+  "charging": "Wattage ONLY e.g. 120W Fast",
+  "thickness": "e.g. 8.09 mm",
+  "weight": "e.g. 185 g",
+  "earphoneJack": "3.5mm Jack or Type-C Audio",
+  "fingerprint": "Display or Side (ONLY 1 word, no extra explanation)",
+  "ipRating": "e.g. IP65 or IP68/IP69",
+  "speaker": "Dual Stereo 200% or Single",
+  "rearCamera": "All rear sensors e.g. 200+50+50+10 MP",
+  "cameraLens": "Lens brand & OIS e.g. Sony OIS or ZEISS OIS",
+  "videoRec": "e.g. 4K@60fps Video Rec",
+  "frontCamera": "e.g. 32 MP Front",
+  "memType": "LPDDR5X • UFS 4.1",
+  "simSlot": "Hybrid Slot or 2 SIM Only or 3 Slots (2 SIM+SD)",
+  "expandableRam": "Ext. RAM: Yes or Ext. RAM: No",
+  "bodyType": "Always include BOTH back and frame e.g. Glass Back • Metal Frame or Plastic Back • Plastic Frame",
+  "extras": "Only extras it actually has e.g. NFC, IR Blaster",
+  "androidVersion": "Out-of-box e.g. Android 15",
+  "securityYears": "e.g. 4 Yrs Security",
+  "androidUpdates": "e.g. 3 Yrs Android Updates",
+  "processor": "Short chipset name",
+  "antutu": "Full integer in Indian format e.g. 24,20,000",
+  "variants": [
+    { "ram": "8GB", "storage": "128GB" },
+    { "ram": "12GB", "storage": "256GB" }
+  ]
+}`;
+
+            const json = await callGeminiWithFallback({
+                contents: [{ parts: [{ text: prompt }] }],
+                tools: [{ google_search: {} }]
+            }, apiKey);
+
+            const rawText = json.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+            const match = rawText.match(/\{[\s\S]*\}/);
+            if (!match) throw new Error("Could not parse specs for this model.");
+            return JSON.parse(match[0]);
+        }
+
+        function showVariantPicker(data, defaultQty = 1) {
+            currentFoundPhone = data;
+            selectedVariantIdx = 0;
+
+            if (!Array.isArray(currentFoundPhone.variants) || !currentFoundPhone.variants.length) {
+                throw new Error("No verified RAM/storage variants were returned for this model.");
+            }
+
+            document.getElementById("foundSourceBadge").textContent = `Source: ${data.source || "Official India Web"}`;
+            document.getElementById("foundModelName").textContent = data.model || "Smartphone";
+            document.getElementById("foundQuickSpecs").textContent = `${data.battery || ""} • ${data.memType || ""} • ${data.processor || ""}`;
+
+            renderVariantButtons();
+            document.getElementById("pickerQtyInput").value = Math.max(1, parseInt(defaultQty) || 1);
+            document.getElementById("variantPickerBox").classList.remove("hidden");
+            lucide.createIcons();
+        }
+
+        function renderVariantButtons() {
+            const container = document.getElementById("variantOptions");
+            container.innerHTML = currentFoundPhone.variants.map((v, idx) => {
+                const active = idx === selectedVariantIdx;
+                return `
+                    <button type="button" onclick="selectVariant(${idx})" class="p-2.5 rounded-xl border text-center transition ${active ? 'bg-blue-600/25 border-blue-500 text-white' : 'bg-slate-900 border-slate-700 text-slate-300'}">
+                        <div class="text-xs font-extrabold">${v.ram} / ${v.storage}</div>
+                    </button>
+                `;
+            }).join("");
+        }
+
+        function selectVariant(idx) { selectedVariantIdx = idx; renderVariantButtons(); }
+        function changePickerQty(delta) {
+            const inp = document.getElementById("pickerQtyInput");
+            inp.value = Math.max(1, (parseInt(inp.value) || 1) + delta);
+        }
+        function closeVariantPicker() { document.getElementById("variantPickerBox").classList.add("hidden"); }
+
+        function addSelectedVariantToQueue() {
+            if (!currentFoundPhone) return;
+            const v = currentFoundPhone.variants[selectedVariantIdx];
+            const qty = Math.max(1, parseInt(document.getElementById("pickerQtyInput").value) || 1);
+            cardQueue.push({
+                id: "card_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+                specs: { ...currentFoundPhone },
+                variantLabel: `${v.ram} / ${v.storage}`,
+                count: qty
+            });
+            renderQueue();
+            closeVariantPicker();
+            showToast(`Added ${qty}x ${currentFoundPhone.model}`);
+        }
+
+        // ==========================================
+        // 3. PAPER LIST PHOTO SCANNER
+        // ==========================================
+        async function handlePaperListUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            event.target.value = "";
+
+            const statusBox = document.getElementById("paperScanStatus");
+            const statusText = document.getElementById("paperScanStatusText");
+            const uploadBtn = document.getElementById("paperUploadBtn");
+
+            statusBox.classList.remove("hidden");
+            statusText.textContent = "Scanning paper list & fetching official India specs...";
+            uploadBtn.disabled = true;
+
+            try {
+                const base64Data = await fileToBase64(file);
+                const mimeType = file.type || "image/jpeg";
+                const apiKey = getSavedKey();
+
+                const prompt = `Read this handwritten or printed paper list of mobile phones, their RAM/Storage variants, and required quantities.
+For EVERY phone listed, STRICTLY prioritize OFFICIAL INDIAN COMPANY WEBSITES (vivo.com/in, iqoo.com/in, realme.com/in, samsung.com/in, oneplus.in, mi.com/in, oppo.com/in, motorola.in).
+Return ONLY a raw JSON array of objects with: model, source, variantLabel, count, displaySize, displayType, displayRes, refreshRate, brightness, battery, charging, thickness, weight, earphoneJack (3.5mm Jack or Type-C Audio), fingerprint (ONLY 'Display' or 'Side'), ipRating, speaker, rearCamera, cameraLens, videoRec (e.g. 4K@60fps Video Rec), frontCamera, memType, simSlot, expandableRam, bodyType (always include BOTH back and frame e.g. Glass Back • Metal Frame), extras (NFC, IR Blaster), androidVersion, securityYears, androidUpdates, processor, antutu (full integer Indian format).`;
+
+                const json = await callGeminiWithFallback({
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: prompt },
+                            { inlineData: { mimeType, data: base64Data } }
+                        ]
+                    }],
+                    tools: [{ google_search: {} }]
+                }, apiKey);
+
+                const rawText = json.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+                const arrMatch = rawText.match(/\[[\s\S]*\]/);
+                if (!arrMatch) throw new Error("Could not detect phone list in image.");
+
+                const items = JSON.parse(arrMatch[0]);
+                if (!Array.isArray(items) || !items.length) throw new Error("No phone models found.");
+
+                items.forEach((item, idx) => {
+                    cardQueue.push({
+                        id: "scan_" + Date.now() + "_" + idx,
+                        specs: item,
+                        variantLabel: item.variantLabel || "Variant not verified",
+                        count: Math.max(1, parseInt(item.count) || 1)
+                    });
+                });
+
+                renderQueue();
+                const addedPcs = items.reduce((s, i) => s + Math.max(1, parseInt(i.count) || 1), 0);
+                showToast(`Scanned ${items.length} models (${addedPcs} Pcs)!`);
+            } catch (err) {
+                showToast(err.message || "Paper list scan failed", true);
+            } finally {
+                statusBox.classList.add("hidden");
+                uploadBtn.disabled = false;
+            }
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve((reader.result || "").split(",")[1] || "");
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // ==========================================
+        // 4. MANUAL / QUICK ADD (100% FREE, NO API KEY)
+        // ==========================================
+        function toggleManualAddPanel() {
+            document.getElementById("manualAddForm").classList.toggle("hidden");
+        }
+
+        function addManualPhoneToQueue() {
+            const val = (id) => (document.getElementById(id).value || "").trim();
+            const model = val("mModel");
+            if (!model) {
+                showToast("Please enter a model name first", true);
+                return;
+            }
+            const qty = Math.max(1, parseInt(val("mQty")) || 1);
+            const variantLabel = val("mVariant") || "Variant not specified";
+            const specs = {
+                model,
+                source: "Manual Entry",
+                displaySize: val("mDispSize") || "-",
+                displayType: val("mDispType") || "AMOLED",
+                displayRes: "",
+                refreshRate: val("mRefresh") || "120 Hz",
+                brightness: val("mBright") || "",
+                battery: val("mBattery") || "-",
+                charging: val("mCharge") || "-",
+                thickness: val("mThick") || "-",
+                weight: val("mWeight") || "-",
+                earphoneJack: "Type-C Audio",
+                fingerprint: val("mFp") || "Display",
+                ipRating: val("mIp") || "-",
+                speaker: "Dual Stereo",
+                rearCamera: val("mRearCam") || "-",
+                cameraLens: "OIS",
+                videoRec: "4K@60fps Video Rec",
+                frontCamera: val("mFrontCam") || "-",
+                memType: "LPDDR5X • UFS 3.1",
+                simSlot: "2 SIM Only",
+                expandableRam: "Ext. RAM: Yes",
+                bodyType: val("mBody") || "Glass Back • Metal Frame",
+                extras: val("mExtras") || "",
+                androidVersion: "Android 15",
+                securityYears: "4 Yrs Security",
+                androidUpdates: "3 Yrs Android Updates",
+                processor: val("mProc") || "-",
+                antutu: val("mAntutu") || ""
+            };
+
+            cardQueue.push({
+                id: "manual_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+                specs,
+                variantLabel,
+                count: qty
+            });
+            renderQueue();
+            showToast(`Added ${qty}x ${model} (Manual — Free!)`);
+        }
+
+        // ==========================================
+        // 5. QUEUE MANAGEMENT
+        // ==========================================
+        function renderQueue() {
+            const list = document.getElementById("queueList");
+            const goBtn = document.getElementById("goToSheetBtn");
+            const badge = document.getElementById("totalCountBadge");
+
+            if (!cardQueue.length) {
+                list.innerHTML = `<p class="text-xs text-slate-500 text-center py-5 font-medium">Queue is empty. Speak models, search, upload a paper list, or use Manual Add above.</p>`;
+                goBtn.disabled = true;
+                badge.textContent = "0 Pcs • 0 Pages";
+                return;
+            }
+
+            goBtn.disabled = false;
+            let totalPcs = 0;
+
+            list.innerHTML = cardQueue.map((item, idx) => {
+                totalPcs += item.count;
+                return `
+                    <div class="flex items-center justify-between bg-slate-800/80 border border-slate-700/70 p-2.5 rounded-xl">
+                        <div class="overflow-hidden mr-2">
+                            <div class="text-xs font-extrabold text-white truncate">${item.specs.model}</div>
+                            <div class="text-[11px] font-bold text-blue-300">${item.variantLabel} • <span class="text-slate-400 font-semibold">${item.specs.battery || ''}</span></div>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-shrink-0">
+                            <div class="flex items-center bg-slate-900 border border-slate-700 rounded-lg overflow-hidden">
+                                <button type="button" onclick="updateQueueQty(${idx}, -1)" class="w-8 h-8 text-white font-bold active:bg-slate-700">-</button>
+                                <span class="px-2 text-xs font-extrabold text-amber-400 min-w-[24px] text-center">${item.count}</span>
+                                <button type="button" onclick="updateQueueQty(${idx}, 1)" class="w-8 h-8 text-white font-bold active:bg-slate-700">+</button>
+                            </div>
+                            <button type="button" onclick="removeQueueItem(${idx})" class="w-8 h-8 text-slate-400 active:text-red-400 flex items-center justify-center">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            const totalPages = Math.ceil(totalPcs / CARDS_PER_PAGE);
+            badge.textContent = `${totalPcs} ${totalPcs === 1 ? "Pc" : "Pcs"} • ${totalPages} A4 ${totalPages === 1 ? "Page" : "Pages"}`;
+            lucide.createIcons();
+        }
+
+        function updateQueueQty(idx, delta) {
+            cardQueue[idx].count = Math.max(1, cardQueue[idx].count + delta);
+            renderQueue();
+        }
+        function removeQueueItem(idx) { cardQueue.splice(idx, 1); renderQueue(); }
+        function clearQueue() { cardQueue = []; renderQueue(); }
+
+        // ==========================================
+        // SCREEN 2: A4 PREVIEW & ZOOM INSPECTOR
+        // ==========================================
+        function goToSheetScreen() {
+            const flattened = [];
+            cardQueue.forEach(item => {
+                for (let i = 0; i < item.count; i++) flattened.push(item);
+            });
+            sheetPages = [];
+            for (let i = 0; i < flattened.length; i += CARDS_PER_PAGE) {
+                sheetPages.push(flattened.slice(i, i + CARDS_PER_PAGE));
+            }
+            currentPageIndex = 0;
+            renderSheetPage(0);
+            updatePaginationUI();
+            document.getElementById("screen1").classList.add("hidden");
+            document.getElementById("screen2").classList.remove("hidden");
+            document.getElementById("headerStepText").textContent = `A4 Preview • ${sheetPages.length} ${sheetPages.length === 1 ? "Page" : "Pages"} (12 / Page)`;
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function goToAddScreen() {
+            document.getElementById("screen2").classList.add("hidden");
+            document.getElementById("screen1").classList.remove("hidden");
+            document.getElementById("headerStepText").textContent = "A4 Spec Sheet Builder • 12 Vector Cards / Page";
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function buildSingleCardHTML(item, clickableIndex = -1) {
+            const s = item.specs;
+            const brand = getBrandBadge(s.model);
+            const mem = splitMemType(s.memType);
+            const secLine = s.securityYears || (s.updateYears ? String(s.updateYears) : "");
+            const osLine = s.androidUpdates || "";
+            const extras = String(s.extras || "").trim();
+            const clickAttr = clickableIndex >= 0 ? `onclick="openZoomModal(${clickableIndex})"` : "";
+
+            return `
+                <div class="spec-card" ${clickAttr}>
+                    <div class="shop-top-bar">
+                        <span class="shop-name-left">${FIXED_SHOP_NAME}</span>
+                        <span class="brand-logo-pill" style="background:${brand.bg};color:${brand.fg};">${brand.label}</span>
+                    </div>
+
+                    <div class="bento-grid">
+                        <!-- BLOCK 1: Display -->
+                        <div class="b-block b-1">
+                            <div>
+                                <div class="t-big">${s.displaySize || '-'}</div>
+                                <div class="t-sub t-wrap-2">${s.displayType || ''}</div>
+                                <div class="t-micro t-wrap-2 mt-0.5">${s.displayRes || ''}</div>
+                            </div>
+                            <div>
+                                ${s.refreshRate ? `<div class="t-med">${s.refreshRate}</div><div class="t-sub">Refresh</div>` : ""}
+                                ${s.brightness ? `<div class="t-med mt-0.5">${s.brightness}</div><div class="t-sub">Peak</div>` : ""}
+                            </div>
+                        </div>
+
+                        <!-- BLOCK 2: Battery, Charging & Earphone Pin Type -->
+                        <div class="b-block b-2">
+                            <div>
+                                <div class="t-big">${s.battery || '-'}</div>
+                                <div class="t-sub">Battery</div>
+                            </div>
+                            <div>
+                                <div class="t-med t-wrap-2">${s.charging || '-'}</div>
+                                <div class="t-micro mt-0.5">${formatEarphonePin(s.earphoneJack)}</div>
+                            </div>
+                        </div>
+
+                        <!-- BLOCK 3: Thickness, Weight, Fingerprint (ONLY Display/Side), IP, Speaker -->
+                        <div class="b-block b-3">
+                            <div>
+                                <div class="t-med">${s.thickness || '-'}</div>
+                                <div class="t-sub">Thickness</div>
+                            </div>
+                            <div>
+                                <div class="t-med">${s.weight || '-'}</div>
+                                <div class="t-sub">Weight</div>
+                            </div>
+                            <div>
+                                <div class="t-micro">${cleanFingerprint(s.fingerprint)}</div>
+                                <div class="t-sub">Fingerprint</div>
+                            </div>
+                            <div>
+                                <div class="t-med t-wrap-2">${s.ipRating || '-'}</div>
+                                <div class="t-sub">Water</div>
+                            </div>
+                            <div>
+                                <div class="t-micro t-wrap-2">${s.speaker || 'Dual Stereo'}</div>
+                                <div class="t-sub">Speaker</div>
+                            </div>
+                        </div>
+
+                        <!-- BLOCK 4: Cameras & Video Rec -->
+                        <div class="b-block b-4">
+                            <div>
+                                <div class="t-big t-wrap-2">${s.rearCamera || '-'}</div>
+                                <div class="t-micro t-wrap-2 mt-0.5">${s.cameraLens || 'Rear Cam'}</div>
+                                ${s.videoRec ? `<div class="t-sub t-wrap-2 mt-0.5">${formatVideoRec(s.videoRec)}</div>` : ""}
+                            </div>
+                            <div>
+                                <div class="t-med t-wrap-2">${s.frontCamera || '-'}</div>
+                                <div class="t-sub">Selfie</div>
+                            </div>
+                        </div>
+
+                        <!-- BLOCK 5: RAM/Storage, SIM, Ext RAM, Back+Frame, Extras -->
+                        <div class="b-block b-5">
+                            <div>
+                                <div class="t-micro">${mem.ramType} <span class="t-sub">(RAM)</span></div>
+                                <div class="t-micro mt-0.5">${mem.storageType} <span class="t-sub">(Storage)</span></div>
+                                <div class="t-sub t-wrap-2 mt-0.5">${cleanSimSlot(s.simSlot)}</div>
+                                <div class="t-sub">${s.expandableRam || 'Ext. RAM: Yes'}</div>
+                            </div>
+                            <div>
+                                ${s.bodyType ? `<div class="t-micro t-wrap-2">${s.bodyType}</div>` : ""}
+                                ${extras ? `<div class="t-sub t-wrap-2">${extras}</div>` : ""}
+                            </div>
+                        </div>
+
+                        <!-- BLOCK 6: OS & 2-Line Updates -->
+                        <div class="b-block b-6">
+                            <div class="t-med">${s.androidVersion || 'Android 15'}</div>
+                            <div class="t-sub t-wrap-2">${secLine || '4 Yrs Security'}</div>
+                            ${osLine ? `<div class="t-sub t-wrap-2">${osLine}</div>` : ""}
+                        </div>
+
+                        <!-- BLOCK 7: Processor & Full Indian AnTuTu -->
+                        <div class="b-block b-7">
+                            <div class="t-med t-wrap-2">${s.processor || '-'}</div>
+                            <div class="t-sub t-wrap-2">${formatIndianNumber(s.antutu) || 'AnTuTu Score'}</div>
+                        </div>
+                    </div>
+
+                    <div class="model-footer">
+                        <div class="model-title">${s.model} (${item.variantLabel})</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function buildPageCardsHTML(cards, enableZoomClick = false) {
+            let html = "";
+            for (let i = 0; i < CARDS_PER_PAGE; i++) {
+                const item = cards[i];
+                if (!item) { html += `<div class="spec-card-empty">Empty Slot</div>`; continue; }
+                html += buildSingleCardHTML(item, enableZoomClick ? i : -1);
+            }
+            return html;
+        }
+
+        function renderSheetPage(pageIdx) {
+            document.getElementById("a4Paper").innerHTML = buildPageCardsHTML(sheetPages[pageIdx] || [], true);
+        }
+
+        function openZoomModal(slotIdx) {
+            const item = (sheetPages[currentPageIndex] || [])[slotIdx];
+            if (!item) return;
+            document.getElementById("zoomStickerHost").innerHTML = buildSingleCardHTML(item, -1);
+            document.getElementById("zoomModal").classList.remove("hidden");
+            lucide.createIcons();
+        }
+        function closeZoomModal() { document.getElementById("zoomModal").classList.add("hidden"); }
+
+        function updatePaginationUI() {
+            const total = sheetPages.length || 1;
+            document.getElementById("pageIndicator").textContent = `Page ${currentPageIndex + 1} / ${total}`;
+            document.getElementById("prevPageBtn").disabled = currentPageIndex <= 0;
+            document.getElementById("nextPageBtn").disabled = currentPageIndex >= total - 1;
+        }
+        function changePage(delta) {
+            currentPageIndex += delta;
+            renderSheetPage(currentPageIndex);
+            updatePaginationUI();
+        }
+
+        function triggerPrint() {
+            const printContainer = document.getElementById("printAllContainer");
+            printContainer.innerHTML = sheetPages.map(pageCards => {
+                return `<div class="a4-sheet">${buildPageCardsHTML(pageCards, false)}</div>`;
+            }).join("");
+            window.print();
+        }
+
+        // ==========================================
+        // 100% NATIVE VECTOR jsPDF ENGINE
+        // ==========================================
+        function fitText(pdf, text, maxW) {
+            const str = String(text || "-").replace(/[^\x20-\x7E•×]/g, " ");
+            if (pdf.getTextWidth(str) <= maxW) return str;
+            let trimmed = str;
+            while (trimmed.length > 1 && pdf.getTextWidth(trimmed + "…") > maxW) {
+                trimmed = trimmed.slice(0, -1);
+            }
+            return trimmed + "…";
+        }
+
+        function drawWrappedText(pdf, text, x, y, maxW, lineH, maxLines = 2) {
+            const clean = String(text || "-").replace(/[^\x20-\x7E•×]/g, " ");
+            const lines = pdf.splitTextToSize(clean, maxW).slice(0, maxLines);
+            lines.forEach((ln, i) => pdf.text(ln, x, y + i * lineH));
+            return lines.length;
+        }
+
+        function drawVectorCard(pdf, x, y, item) {
+            const s = item.specs;
+            const brand = getBrandBadge(s.model);
+            const mem = splitMemType(s.memType);
+            const W = 64, H = 64;
+
+            pdf.setFillColor(255, 255, 255);
+            pdf.rect(x, y, W, H, "F");
+
+            // Top Bar: Left Shop Name + Right Brand Pill
+            pdf.setFillColor(245, 248, 255);
+            pdf.rect(x, y, W, 4.4, "F");
+            pdf.setDrawColor(29, 78, 216);
+            pdf.setLineWidth(0.35);
+            pdf.line(x, y + 4.4, x + W, y + 4.4);
+
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(5.5);
+            pdf.setTextColor(30, 58, 138);
+            pdf.text(fitText(pdf, FIXED_SHOP_NAME, W - 16), x + 1.5, y + 3.0);
+
+            pdf.setFillColor(brand.rgb[0], brand.rgb[1], brand.rgb[2]);
+            pdf.roundedRect(x + W - 13.5, y + 0.7, 12.2, 3.0, 0.7, 0.7, "F");
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(4.4);
+            pdf.setTextColor(brand.tRgb[0], brand.tRgb[1], brand.tRgb[2]);
+            pdf.text(fitText(pdf, brand.label, 11.2), x + W - 7.4, y + 2.7, { align: "center" });
+
+            // Bottom Footer Bar
+            pdf.setFillColor(15, 23, 42);
+            pdf.rect(x, y + 59.5, W, 4.5, "F");
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(6.2);
+            pdf.setTextColor(255, 255, 255);
+            pdf.text(fitText(pdf, `${s.model || "Phone"} (${item.variantLabel || ""})`, W - 3), x + W / 2, y + 62.5, { align: "center" });
+
+            const bx = x + 1.2, by = y + 5.1;
+            const c1x = bx, c1w = 19.6;
+            const c2x = bx + 20.6, c2w = 20.4;
+            const c3x = bx + 42.0, c3w = 19.6;
+            const r = 1.2;
+
+            // Block 1: Display
+            pdf.setFillColor(255, 166, 179);
+            pdf.roundedRect(c1x, by, c1w, 30.2, r, r, "F");
+            pdf.setTextColor(9, 13, 22);
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(8.5);
+            pdf.text(fitText(pdf, s.displaySize || "-", c1w - 2.2), c1x + 1.1, by + 4.1);
+            pdf.setFont("helvetica", "normal"); pdf.setFontSize(4.8); pdf.setTextColor(30, 41, 59);
+            const dtLines = drawWrappedText(pdf, s.displayType || "", c1x + 1.1, by + 6.7, c1w - 2.2, 2.2, 2);
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(4.7); pdf.setTextColor(9, 13, 22);
+            drawWrappedText(pdf, s.displayRes || "", c1x + 1.1, by + 7.2 + dtLines * 2.2, c1w - 2.2, 2.2, 2);
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(6.6);
+            pdf.text(fitText(pdf, s.refreshRate || "-", c1w - 2.2), c1x + 1.1, by + 18.8);
+            pdf.setFont("helvetica", "normal"); pdf.setFontSize(4.7); pdf.setTextColor(30, 41, 59);
+            pdf.text("Refresh", c1x + 1.1, by + 21.0);
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(6.4); pdf.setTextColor(9, 13, 22);
+            pdf.text(fitText(pdf, s.brightness || "-", c1w - 2.2), c1x + 1.1, by + 26.2);
+            pdf.setFont("helvetica", "normal"); pdf.setFontSize(4.7); pdf.setTextColor(30, 41, 59);
+            pdf.text("Peak", c1x + 1.1, by + 28.4);
+
+            // Block 2: Battery, Charging & Earphone Pin
+            pdf.setFillColor(255, 200, 140);
+            pdf.roundedRect(c2x, by, c2w, 19.8, r, r, "F");
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(8.2); pdf.setTextColor(9, 13, 22);
+            pdf.text(fitText(pdf, s.battery || "-", c2w - 2.2), c2x + 1.1, by + 4.3);
+            pdf.setFont("helvetica", "normal"); pdf.setFontSize(4.8); pdf.setTextColor(30, 41, 59);
+            pdf.text("Battery", c2x + 1.1, by + 6.9);
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(6.2); pdf.setTextColor(9, 13, 22);
+            drawWrappedText(pdf, s.charging || "-", c2x + 1.1, by + 12.2, c2w - 2.2, 2.5, 2);
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(4.8); pdf.setTextColor(30, 41, 59);
+            pdf.text(fitText(pdf, formatEarphonePin(s.earphoneJack), c2w - 2.2), c2x + 1.1, by + 18.0);
+
+            // Block 3: Thickness, Weight, Fingerprint (ONLY Display/Side), IP, Speaker
+            pdf.setFillColor(186, 240, 165);
+            pdf.roundedRect(c3x, by, c3w, 30.2, r, r, "F");
+            const b3Items = [
+                { v: s.thickness || "-", l: "Thickness", sz: 6.0 },
+                { v: s.weight || "-", l: "Weight", sz: 6.0 },
+                { v: cleanFingerprint(s.fingerprint), l: "Fingerprint", sz: 5.4 },
+                { v: s.ipRating || "-", l: "Water", sz: 6.0 },
+                { v: s.speaker || "Dual Stereo", l: "Speaker", sz: 4.9 }
+            ];
+            b3Items.forEach((row, idx) => {
+                const ry = by + 3.5 + idx * 5.8;
+                pdf.setFont("helvetica", "bold"); pdf.setFontSize(row.sz); pdf.setTextColor(9, 13, 22);
+                pdf.text(fitText(pdf, row.v, c3w - 2.2), c3x + 1.1, ry);
+                pdf.setFont("helvetica", "normal"); pdf.setFontSize(4.4); pdf.setTextColor(30, 41, 59);
+                pdf.text(row.l, c3x + 1.1, ry + 2.0);
+            });
+
+            // Block 4: Cameras & Video Rec
+            const b4y = by + 31.2;
+            pdf.setFillColor(175, 245, 162);
+            pdf.roundedRect(c1x, b4y, c1w, 22.4, r, r, "F");
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(7.4); pdf.setTextColor(9, 13, 22);
+            const rcLines = drawWrappedText(pdf, s.rearCamera || "-", c1x + 1.1, b4y + 3.8, c1w - 2.2, 2.8, 2);
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(4.8); pdf.setTextColor(30, 41, 59);
+            const clLines = drawWrappedText(pdf, s.cameraLens || "Rear Cam", c1x + 1.1, b4y + 4.3 + rcLines * 2.8, c1w - 2.2, 2.2, 2);
+            if (s.videoRec) {
+                pdf.setFont("helvetica", "normal"); pdf.setFontSize(4.6);
+                drawWrappedText(pdf, formatVideoRec(s.videoRec), c1x + 1.1, b4y + 4.8 + (rcLines * 2.8) + (clLines * 2.2), c1w - 2.2, 2.1, 2);
+            }
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(6.2); pdf.setTextColor(9, 13, 22);
+            drawWrappedText(pdf, s.frontCamera || "-", c1x + 1.1, b4y + 17.5, c1w - 2.2, 2.3, 2);
+            pdf.setFont("helvetica", "normal"); pdf.setFontSize(4.6); pdf.setTextColor(30, 41, 59);
+            pdf.text("Selfie", c1x + 1.1, b4y + 21.2);
+
+            // Block 5: RAM/Storage, SIM, Ext RAM, Back+Frame, Extras
+            const b5y = by + 20.8;
+            pdf.setFillColor(166, 212, 255);
+            pdf.roundedRect(c2x, b5y, c2w, 22.8, r, r, "F");
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(5.0); pdf.setTextColor(9, 13, 22);
+            pdf.text(fitText(pdf, `${mem.ramType} (RAM)`, c2w - 2.2), c2x + 1.1, b5y + 3.4);
+            pdf.text(fitText(pdf, `${mem.storageType} (Storage)`, c2w - 2.2), c2x + 1.1, b5y + 6.4);
+            pdf.setFont("helvetica", "normal"); pdf.setFontSize(4.6); pdf.setTextColor(30, 41, 59);
+            pdf.text(fitText(pdf, cleanSimSlot(s.simSlot), c2w - 2.2), c2x + 1.1, b5y + 9.8);
+            pdf.text(fitText(pdf, s.expandableRam || "Ext. RAM: Yes", c2w - 2.2), c2x + 1.1, b5y + 12.6);
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(4.6); pdf.setTextColor(9, 13, 22);
+            const btLines = drawWrappedText(pdf, s.bodyType || "", c2x + 1.1, b5y + 16.0, c2w - 2.2, 2.1, 2);
+            if (s.extras) {
+                pdf.setFont("helvetica", "normal"); pdf.setFontSize(4.4); pdf.setTextColor(30, 41, 59);
+                drawWrappedText(pdf, s.extras, c2x + 1.1, b5y + 16.2 + btLines * 2.1, c2w - 2.2, 2.0, 2);
+            }
+
+            // Block 6: OS & 2-Line Updates
+            const b6y = by + 31.2;
+            pdf.setFillColor(228, 190, 250);
+            pdf.roundedRect(c3x, b6y, c3w, 12.4, r, r, "F");
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(6.2); pdf.setTextColor(9, 13, 22);
+            pdf.text(fitText(pdf, s.androidVersion || "Android 15", c3w - 2.2), c3x + 1.1, b6y + 3.8);
+            pdf.setFont("helvetica", "normal"); pdf.setFontSize(4.6); pdf.setTextColor(30, 41, 59);
+            pdf.text(fitText(pdf, s.securityYears || s.updateYears || "4 Yrs Security", c3w - 2.2), c3x + 1.1, b6y + 7.2);
+            if (s.androidUpdates) {
+                pdf.text(fitText(pdf, s.androidUpdates, c3w - 2.2), c3x + 1.1, b6y + 10.4);
+            }
+
+            // Block 7: Processor & Full Indian AnTuTu
+            const b7y = by + 44.6;
+            const b7w = 41.0;
+            pdf.setFillColor(145, 240, 195);
+            pdf.roundedRect(c2x, b7y, b7w, 9.0, r, r, "F");
+            pdf.setFont("helvetica", "bold"); pdf.setFontSize(6.5); pdf.setTextColor(9, 13, 22);
+            pdf.text(fitText(pdf, s.processor || "-", b7w - 2.4), c2x + 1.2, b7y + 3.8);
+            pdf.setFont("helvetica", "normal"); pdf.setFontSize(5.0); pdf.setTextColor(30, 41, 59);
+            pdf.text(fitText(pdf, formatIndianNumber(s.antutu) || "AnTuTu Score", b7w - 2.4), c2x + 1.2, b7y + 7.2);
+
+            // Dashed Cut Line
+            pdf.setDrawColor(148, 163, 184);
+            pdf.setLineWidth(0.2);
+            pdf.setLineDashPattern([1.2, 1.2], 0);
+            pdf.rect(x, y, W, H, "S");
+            pdf.setLineDashPattern([], 0);
+        }
+
+        function downloadVectorPDF() {
+            if (!sheetPages.length) return;
+            const btn = document.getElementById("pdfDownloadBtn");
+            const origHTML = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<span class="animate-spin inline-block">⏳</span>`;
+
+            try {
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+                const marginX = 6, marginY = 16, gap = 3, cardSize = 64;
+
+                sheetPages.forEach((cards, pageIdx) => {
+                    if (pageIdx > 0) pdf.addPage();
+                    cards.forEach((item, idx) => {
+                        const col = idx % 3;
+                        const row = Math.floor(idx / 3);
+                        drawVectorCard(pdf, marginX + col * (cardSize + gap), marginY + row * (cardSize + gap), item);
+                    });
+                });
+
+                pdf.save(`Ratna_Sai_Vector_Specs_${new Date().toISOString().slice(0, 10)}.pdf`);
+                showToast(`Saved ${sheetPages.length}-page 100% Vector PDF!`);
+            } catch (err) {
+                showToast("Vector PDF export failed: " + err.message, true);
+            } finally {
+                btn.innerHTML = origHTML;
+                btn.disabled = false;
+                lucide.createIcons();
+            }
+        }
+    </script>
+</body>
+</html>
